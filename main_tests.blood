@@ -1,0 +1,54 @@
+// Copyright 2026 martnpz. All rights reserved.
+// Use of this source code is governed by the Apache 2.0 license
+// License that can be found in the LICENSE file.
+
+namespace rainbow
+
+test "args_text joins with spaces and newline" {
+    let a: Vec<str> = ["hello", "world"]
+    assert args_text(a) == "hello world\n"
+    let one: Vec<str> = ["solo"]
+    assert args_text(one) == "solo\n"
+}
+
+test "main joins args and paints" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.Random.Live } {
+        std.sys.Env.TestControl.clear_args()
+        std.sys.Env.TestControl.push_arg("hello")
+        std.sys.Env.TestControl.push_arg("world")
+        let code = main()
+        assert code == 0
+        let out = std.sys.Stdio.CaptureControl.stdout_text()?
+        assert strip_sgr(out) == "hello world\n"
+    }
+}
+
+test "main reads stdin when no args" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.Random.Live } {
+        std.sys.Env.TestControl.clear_args()
+        std.sys.Stdio.CaptureControl.feed_text("hello")
+        let code = main()
+        assert code == 0
+        let out = std.sys.Stdio.CaptureControl.stdout_text()?
+        assert strip_sgr(out) == "hello"
+    }
+}
+
+test "main replaces invalid UTF-8 on stdin" {
+    provide { std.sys.Stdio.Capture, std.sys.Env.Test, std.sys.Random.Live } {
+        std.sys.Env.TestControl.clear_args()
+        std.sys.Stdio.CaptureControl.feed(b"a\xffb")
+        let code = main()
+        assert code == 0
+        let out = std.sys.Stdio.CaptureControl.stdout_text()?
+        assert strip_sgr(out) == "a�b"
+    }
+}
+
+test "main returns 1 on output failure" {
+    provide { std.sys.Stdio.BrokenPipe, std.sys.Env.Test, std.sys.Random.Live } {
+        std.sys.Env.TestControl.clear_args()
+        std.sys.Env.TestControl.push_arg("hello")
+        assert main() == 1
+    }
+}

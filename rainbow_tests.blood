@@ -1,0 +1,112 @@
+// Copyright 2026 martnpz. All rights reserved.
+// Use of this source code is governed by the Apache 2.0 license
+// License that can be found in the LICENSE file.
+
+namespace rainbow
+
+test "plot_pos matches Go reference" {
+    let cases: [(f64, u64, u64, u64)] = [
+        (0.0, 128, 237, 18),
+        (1.0, 140, 231, 12),
+        (5.0, 188, 194, 1),
+        (10.0, 234, 133, 15),
+        (50.0, 6, 220, 157),
+        (100.0, 58, 70, 254),
+        (360.0, 2, 176, 205),
+    ]
+    for tc in cases {
+        let (r, g, b) = plot_pos(tc.0)
+        assert r.to_u64() == tc.1
+        assert g.to_u64() == tc.2
+        assert b.to_u64() == tc.3
+    }
+}
+
+test "base_colour truncates like Go" {
+    assert base_colour(0.0, 36) == 0
+    assert base_colour(42.0, 36) == 0
+    assert base_colour(43.0, 36) == 36
+    assert base_colour(255.0, 36) == 180
+    assert base_colour(255.0, 1) == 5
+}
+
+test "colour stays in the 256-colour range" {
+    assert colour(0.0, 0.0, 0.0) == 16
+    assert colour(255.0, 255.0, 255.0) == 231
+    let rng = std.rand.seeded(494)
+    let i: u64 = 0
+    while i < 1000 {
+        let r = rng.unit() * 256.0
+        let g = rng.unit() * 256.0
+        let b = rng.unit() * 256.0
+        let c = colour(r, g, b)
+        assert c >= 16 && c <= 231
+        i += 1
+    }
+}
+
+fn strip_sgr(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let b: [u8] = s
+    let i: u64 = 0
+    while i < b.len() {
+        if b[i] == 0x1b && i + 1 < b.len() && b[i + 1] == '[' {
+            i += 2
+            while i < b.len() && b[i] != 'm' { i += 1 }
+            if i < b.len() { i += 1 }
+        } else {
+            out.push_byte(b[i])
+            i += 1
+        }
+    }
+    out.to_str() ?? ""
+}
+
+test "paint basic and Unicode glyphs match Go" {
+    assert paint("A", 1)? == "\x1b[38;5;154mA\x1b[0m"
+    assert paint("11✂1", 1)? == "\x1b[38;5;154m1\x1b[0m\x1b[38;5;154m1\x1b[0m\x1b[38;5;154m✂\x1b[0m\x1b[38;5;154m1\x1b[0m"
+    assert paint("🏧-✂1", 1)? == "\x1b[38;5;154m🏧\x1b[0m\x1b[38;5;154m-\x1b[0m\x1b[38;5;154m✂\x1b[0m\x1b[38;5;154m1\x1b[0m"
+}
+
+test "paint matches Go golden fixture from plain.txt" {
+    let plain = provide { std.sys.SystemFs } { std.sys.Fs.read_text("testdata/plain.txt")? }
+    let painted = provide { std.sys.SystemFs } { std.sys.Fs.read_text("testdata/painted.txt")? }
+    assert paint(plain, 1)? == painted
+}
+
+test "strips one leading CSI sequence only" {
+    assert paint("\x1b[38;5;2m", 1)? == ""
+    assert paint("\x1b[38;5;2K", 1)? == ""
+    assert paint("\x1b[32K", 1)? == ""
+    assert paint("\x1b[3K", 1)? == ""
+    assert paint("\x1b[3KARSHAM", 1)? == paint("ARSHAM", 1)?
+    assert paint("\x1b[3KARSHAM string", 1)? == paint("ARSHAM string", 1)?
+    assert strip_sgr(paint("a\x1b[3K", 1)?) == "a\x1b[3K"
+    assert strip_sgr(paint("\x1b[3", 1)?) == "\x1b[3"
+    assert strip_sgr(paint("\x1b[3K\x1b[3Kx", 1)?) == "\x1b[3Kx"
+}
+
+test "newlines tabs and empty input" {
+    assert paint("", 1)? == ""
+    assert paint("\n", 1)? == "\n"
+    assert paint("\t", 1)? == "\t"
+    assert paint("\n\t", 1)? == "\n\t"
+    assert paint("\t\n", 1)? == "\t\n"
+}
+
+test "paint_into appends and reuses capacity without allocating" {
+    let prefixed = std.bytes.Bytes.new()
+    prefixed.push_str("x")
+    paint_into("A", 1, mut prefixed)
+    assert prefixed.to_str()? == "x\x1b[38;5;154mA\x1b[0m"
+
+    let buf = std.bytes.Bytes.with_capacity(1024)
+    paint_into("hello\n", 1, mut buf)
+    let first = buf.to_str()?
+    buf.clear()
+    let before = std.perf.heap_allocs()
+    paint_into("hello\n", 1, mut buf)
+    let after = std.perf.heap_allocs()
+    assert after == before
+    assert buf.to_str()? == first
+}

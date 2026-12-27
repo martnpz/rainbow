@@ -1,18 +1,10 @@
 # Rainbow
 
-[![PkgGoDev](https://pkg.go.dev/badge/github.com/arsham/rainbow/v2)](https://pkg.go.dev/github.com/arsham/rainbow/v2)
-![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/arsham/rainbow)
-[![Build Status](https://github.com/arsham/rainbow/actions/workflows/go.yml/badge.svg)](https://github.com/arsham/rainbow/actions/workflows/go.yml)
-[![Coverage Status](https://codecov.io/gh/arsham/rainbow/branch/master/graph/badge.svg)](https://codecov.io/gh/arsham/rainbow)
-[![Codacy Badge](https://api.codacy.com/project/badge/Grade/9d181f84a8ab4ab3a07201e37d9a218b)](https://www.codacy.com/app/arsham/rainbow?utm_source=github.com&utm_medium=referral&utm_content=arsham/rainbow&utm_campaign=Badge_Grade)
-[![Go Report Card](https://goreportcard.com/badge/github.com/arsham/rainbow/v2)](https://goreportcard.com/report/github.com/arsham/rainbow/v2)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-
 Tasty rainbows for your terminal like these:
 
 ![Screenshot](/docs/rainbow.png?raw=true "Rainbow")
 
-This app was inspired by lolcats, but written in Go.
+This app was inspired by lolcats, but written in Blood.
 
 ### Table of Contents
 
@@ -26,13 +18,41 @@ This app was inspired by lolcats, but written in Go.
 
 You can download the latest binary from
 [here](https://github.com/arsham/rainbow/releases), or you can compile from
-source:
+source with the Blood 0.0.24 toolchain:
 
 ```bash
-go install github.com/arsham/rainbow/v2@latest
+blood build -o rainbow
 ```
 
-If you need support for Go versions before Go 1.26, use the v1 module instead.
+Run it directly from source with:
+
+```bash
+blood run . -- hello
+```
+
+Verify the package with:
+
+```bash
+scripts/verify.sh
+```
+
+### Building a release
+
+Build a versioned, optimized release archive with:
+
+```bash
+scripts/release.sh v1.0.0
+```
+
+This runs `scripts/verify.sh`, builds `deploy/rainbow` with
+`blood build --release`, creates
+`deploy/rainbow_<version>_<os>_<arch>.tar.gz` and writes its checksum to
+`deploy/SHA256SUMS`. With no argument, the version is taken from the exact Git
+tag at `HEAD`. Binaries are built natively for the host platform; Blood 0.0.24
+supports Linux x86-64-v3, Linux arm64, and macOS 15+ arm64, with Windows support
+experimental. Pushing a `v*` tag runs `.github/workflows/release.yml`, which
+builds Linux x86-64, Linux arm64, and macOS arm64 archives and publishes a
+GitHub release.
 
 ## Usage
 
@@ -59,37 +79,18 @@ ls -l | rainbow
 
 ## As library
 
-`Light` struct implements io.Reader and io.Writer:
+Blood exposes two functions in package `rainbow`:
 
-```go
-import "github.com/arsham/rainbow/v2/rainbow"
-// ...
-l := rainbow.Light{
-    Reader: someReader, // to read from
-    Writer: os.Stdout, // to write to
-}
-l.Paint() // will rainbow everything it reads from reader to writer.
+```blood
+// Paint returns the painted text, allocating a new string.
+pub fn paint(input: str, seed: u64) -> str
+
+// PaintInto appends painted text to an existing Bytes buffer.
+pub fn paint_into(input: str, seed: u64, mut out: std.bytes.Bytes)
 ```
 
-If you want the rainbow to be random, you can seed it this way:
-
-```go
-l := rainbow.Light{
-    Reader: buf,
-    Writer: os.Stdout,
-    Seed:   rand.Int64N(256),
-}
-```
-
-Or if you prefer io.Copy:
-
-```go
-l := rainbow.Light{
-    Writer: os.Stdout,
-    Seed:   rand.Int64N(256),
-}
-io.Copy(l, someReader)
-```
+The Go `Light` struct, `io.Reader`/`io.Writer` integration and `ErrNilWriter`
+are removed; `paint_into` is the reusable-buffer replacement.
 
 ## See Also
 
@@ -100,8 +101,6 @@ See also [Figurine][figurine]. It prints beautiful ASCII arts in FIGlet.
 Use of this source code is governed by the Apache 2.0 license. License that can
 be found in the [LICENSE](./LICENSE) file.
 
-Please note that this was initially forked from [glolcat][glolcat], but I
-decided to rewrite it as the library is not maintained anymore.
-
+[go-rainbow]: https://github.com/arsham/rainbow
 [figurine]: https://github.com/arsham/figurine
 [glolcat]: https://github.com/cezarsa/glolcat

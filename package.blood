@@ -1,0 +1,11 @@
+// Copyright 2026 martnpz. All rights reserved.
+// Use of this source code is governed by the Apache 2.0 license
+// License that can be found in the LICENSE file.
+
+Package {
+    name: "rainbow"
+    entry: "rainbow.main"
+    toolchain: "0.0.24"
+    caps: [.Stdio, .Env, .Random]
+    test_caps: [.Fs, .Stdio, .Env, .Random]
+}
