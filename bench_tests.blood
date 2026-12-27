@@ -6,36 +6,12 @@ namespace rainbow
 
 pub fn bench_paint(mut b: std.perf.Bencher) -> u64 {
     let input = "The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs.\n\tHow vexingly quick daft zebras jump! Sphinx of black quartz, judge my vow.\nThe five boxing wizards jump quickly. Jackdaws love my big sphinx of quartz.\nBright vixens jump; dozy fowl quack. Quick zephyrs blow, vexing daft Jim.\nTwo driven jocks help fax my big quiz. Wafting zephyrs quickly vexed Jumbo.\nCrazy Frederick bought many very exquisite opal jewels. A wizard's job is to vex chumps quickly in fog.\nWe promptly judged antique ivory buckles for the next prize. Jinxed wizards pluck ivy from the big quilt.\nHow razorback-jumping frogs can level six piqued gymnasts! Cozy sphinx waves quart jug of bad milk.\nSixty zippers were quickly picked from the woven jute bag. Quick blowing zephyrs vex daft Jim.\nPack my box with five dozen liquor jugs. The public was amazed to view the quick brown fox jump over the lazy dog.\n\tSphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!\nThe five boxing wizards jump quickly. Bright vixens jump; dozy fowl quack.\nJackdaws love my big sphinx of quartz. Crazy Frederick bought many very exquisite opal jewels.\nWafting zephyrs quickly vexed Jumbo. Two driven jocks help fax my big quiz.\nA wizard's job is to vex chumps quickly in fog. We promptly judged antique ivory buckles for the next prize.\nJinxed wizards pluck ivy from the big quilt. How razorback-jumping frogs can level six piqued gymnasts!\nCozy sphinx waves quart jug of bad milk. Sixty zippers were quickly picked from the woven jute bag.\nQuick blowing zephyrs vex daft Jim. Pack my box with five dozen liquor jugs.\nThe public was amazed to view the quick brown fox jump over the lazy dog.\n\tSphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!\n"
-    let out = std.bytes.Bytes.with_capacity(input.len() * 16 + 16)
+    let out = std.bytes.Bytes.with_capacity(input.len() * 24 + 16)
     let acc: u64 = 0
     while b.step() {
         out.clear()
         paint_into(input, 1, mut out)
         acc += out.len()
-    }
-    acc
-}
-
-pub fn bench_plot_pos(mut b: std.perf.Bencher) -> u64 {
-    let x: f64 = 0.0
-    let acc: u64 = 0
-    while b.step() {
-        let (r, g, blue) = plot_pos(x)
-        acc += r.to_u64() + g.to_u64() + blue.to_u64()
-        x += 0.01
-    }
-    acc
-}
-
-pub fn bench_colour(mut b: std.perf.Bencher) -> u64 {
-    let i: u64 = 0
-    let acc: u64 = 0
-    while b.step() {
-        let r = (i % 256).to_f64()
-        let g = ((i * 3) % 256).to_f64()
-        let blue = ((i * 7) % 256).to_f64()
-        acc += colour(r, g, blue).to_u64()
-        i += 1
     }
     acc
 }

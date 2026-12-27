@@ -14,13 +14,35 @@ fn plot_pos(x: f64) -> (f64, f64, f64) {
     (red, green, blue)
 }
 
-fn base_colour(value: f64, factor: u8) -> u8 {
-    let scaled: f64 = 6.0 * value / 256.0
-    scaled.to_u8() * factor
+fn xterm_level(idx: u64) -> f64 {
+    if idx == 0 {
+        0.0
+    } else if idx == 1 {
+        95.0
+    } else if idx == 2 {
+        135.0
+    } else if idx == 3 {
+        175.0
+    } else if idx == 4 {
+        215.0
+    } else {
+        255.0
+    }
 }
 
-fn colour(red: f64, green: f64, blue: f64) -> u8 {
-    16 + base_colour(red, 36) + base_colour(green, 6) + base_colour(blue, 1)
+fn palette_level(value: f64) -> u8 {
+    let scaled: f64 = 6.0 * value / 256.0 - 0.5
+    if scaled <= 0.0 {
+        return 0
+    }
+    if scaled >= 5.0 {
+        return 255
+    }
+    let idx: u64 = scaled.to_u64()
+    let frac: f64 = scaled - idx.to_f64()
+    let lo = xterm_level(idx)
+    let hi = xterm_level(idx + 1)
+    (lo + (hi - lo) * frac).to_u8()
 }
 
 fn strip_leading_csi(input: str) -> u64 {
@@ -60,7 +82,7 @@ fn strip_leading_csi(input: str) -> u64 {
 }
 
 pub fn paint_into(input: str, seed: u64, mut out: std.bytes.Bytes) {
-    out.reserve(input.len() * 16 + 16)
+    out.reserve(input.len() * 24 + 16)
     let start = strip_leading_csi(input)
     let body = input[start..]
     let offset: f64 = 0.0
@@ -76,8 +98,12 @@ pub fn paint_into(input: str, seed: u64, mut out: std.bytes.Bytes) {
         } else {
             let x: f64 = current_seed.to_f64() + offset / SPREAD
             let (r, g, b) = plot_pos(x)
-            out.push_bytes(b"\x1b[38;5;")
-            out.push_u64(colour(r, g, b).to_u64())
+            out.push_bytes(b"\x1b[38;2;")
+            out.push_u64(palette_level(r).to_u64())
+            out.push_byte(';')
+            out.push_u64(palette_level(g).to_u64())
+            out.push_byte(';')
+            out.push_u64(palette_level(b).to_u64())
             out.push_byte('m')
             out.push_scalar(c)
             out.push_bytes(b"\x1b[0m")

@@ -22,27 +22,11 @@ test "plot_pos matches Go reference" {
     }
 }
 
-test "base_colour truncates like Go" {
-    assert base_colour(0.0, 36) == 0
-    assert base_colour(42.0, 36) == 0
-    assert base_colour(43.0, 36) == 36
-    assert base_colour(255.0, 36) == 180
-    assert base_colour(255.0, 1) == 5
-}
-
-test "colour stays in the 256-colour range" {
-    assert colour(0.0, 0.0, 0.0) == 16
-    assert colour(255.0, 255.0, 255.0) == 231
-    let rng = std.rand.seeded(494)
-    let i: u64 = 0
-    while i < 1000 {
-        let r = rng.unit() * 256.0
-        let g = rng.unit() * 256.0
-        let b = rng.unit() * 256.0
-        let c = colour(r, g, b)
-        assert c >= 16 && c <= 231
-        i += 1
-    }
+test "palette_level interpolates xterm cube levels" {
+    assert palette_level(0.0) == 0
+    assert palette_level(80.0) == 110
+    assert palette_level(128.0) == 155
+    assert palette_level(255.0) == 255
 }
 
 fn strip_sgr(s: str) -> str {
@@ -62,13 +46,14 @@ fn strip_sgr(s: str) -> str {
     out.to_str() ?? ""
 }
 
-test "paint basic and Unicode glyphs match Go" {
-    assert paint("A", 1)? == "\x1b[38;5;154mA\x1b[0m"
-    assert paint("11✂1", 1)? == "\x1b[38;5;154m1\x1b[0m\x1b[38;5;154m1\x1b[0m\x1b[38;5;154m✂\x1b[0m\x1b[38;5;154m1\x1b[0m"
-    assert paint("🏧-✂1", 1)? == "\x1b[38;5;154m🏧\x1b[0m\x1b[38;5;154m-\x1b[0m\x1b[38;5;154m✂\x1b[0m\x1b[38;5;154m1\x1b[0m"
+test "paint blends old palette smoothly" {
+    assert paint("A", 0)? == "\x1b[38;2;155;255;0mA\x1b[0m"
+    assert paint("AA", 0)? == "\x1b[38;2;155;255;0mA\x1b[0m\x1b[38;2;158;255;0mA\x1b[0m"
+    assert strip_sgr(paint("11✂1", 1)?) == "11✂1"
+    assert strip_sgr(paint("🏧-✂1", 1)?) == "🏧-✂1"
 }
 
-test "paint matches Go golden fixture from plain.txt" {
+test "paint matches golden fixture from plain.txt" {
     let plain = provide { std.sys.SystemFs } { std.sys.Fs.read_text("testdata/plain.txt")? }
     let painted = provide { std.sys.SystemFs } { std.sys.Fs.read_text("testdata/painted.txt")? }
     assert paint(plain, 1)? == painted
@@ -97,8 +82,8 @@ test "newlines tabs and empty input" {
 test "paint_into appends and reuses capacity without allocating" {
     let prefixed = std.bytes.Bytes.new()
     prefixed.push_str("x")
-    paint_into("A", 1, mut prefixed)
-    assert prefixed.to_str()? == "x\x1b[38;5;154mA\x1b[0m"
+    paint_into("A", 0, mut prefixed)
+    assert prefixed.to_str()? == "x\x1b[38;2;155;255;0mA\x1b[0m"
 
     let buf = std.bytes.Bytes.with_capacity(1024)
     paint_into("hello\n", 1, mut buf)
